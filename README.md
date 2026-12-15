@@ -5,12 +5,13 @@ An interactive, state-level dashboard for exploring registered crime data and a 
 ## Streamlit deployment
 
 The Streamlit app is `streamlit_app.py` and is designed to deploy directly from the repository root.
+Live app: https://crime-pattern-resource-dashboard.streamlit.app/
 
 1. Push this repository to GitHub.
 2. In [Streamlit Community Cloud](https://share.streamlit.io/), select **Create app** and connect the repository.
-3. Set the main file path to `streamlit_app.py`, choose Python 3.11, then deploy.
+3. Set the main file path to `streamlit_app.py`, then deploy.
 
-The root `requirements.txt` is used by Streamlit Cloud. The app starts with included synthetic demonstration data; users can upload crime and/or population CSVs from the sidebar.
+The root `requirements.txt` is used by Streamlit Cloud. The app has been deployed with Python 3.14.11. It starts with included synthetic demonstration data; users can upload crime and/or population CSVs from the sidebar.
 
 ## Run locally
 

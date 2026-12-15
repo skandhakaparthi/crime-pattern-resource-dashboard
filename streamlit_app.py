@@ -146,7 +146,7 @@ def render_sidebar(dataset: dp.Dataset) -> tuple[str, int, str | None, str | Non
 
 
 def render_overview(dataset: dp.Dataset, year: int, state: str | None, category: str | None) -> None:
-    st.title("Crime Dashboard")
+    st.title("Crime Pattern & Public-Safety Resource Dashboard")
     st.caption("State-level analysis of registered crime and public-safety resource indicators.")
     filtered = dataset.state_year(category)
     current = filtered[filtered["year"] == year]
@@ -384,7 +384,6 @@ def render_about(dataset: dp.Dataset) -> None:
 
 def main() -> None:
     st.set_page_config(page_title="Crime & Public-Safety Dashboard", page_icon="📊", layout="wide")
-    st.title("Crime Pattern & Public-Safety Resource Dashboard")
     try:
         dataset = get_dataset()
         page, year, state, category = render_sidebar(dataset)
