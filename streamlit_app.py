@@ -54,6 +54,16 @@ STATE_CENTERS = {
     "Uttarakhand": (30.0668, 79.0193),
     "West Bengal": (22.9868, 87.855),
 }
+CHART_COLORS = [
+    "#117A70",
+    "#B77A2D",
+    "#4F6F8F",
+    "#78628A",
+    "#6E855E",
+    "#C3634A",
+    "#3B7A8F",
+    "#806B45",
+]
 
 def load_default_dataset() -> dp.Dataset:
     return dp.load_default()
@@ -69,6 +79,157 @@ def number(value: object, decimals: int = 0) -> str:
     if value is None or pd.isna(value):
         return "—"
     return f"{float(value):,.{decimals}f}"
+
+
+def chart_colors(count: int) -> list[str]:
+    return [CHART_COLORS[index % len(CHART_COLORS)] for index in range(count)]
+
+
+def apply_dashboard_styles() -> None:
+    st.markdown(
+        """
+        <style>
+        :root {
+            --atlas-paper: #F3F6F2;
+            --atlas-white: #FFFFFF;
+            --atlas-evergreen: #173832;
+            --atlas-ink: #1D2D28;
+            --atlas-teal: #117A70;
+            --atlas-brass: #B77A2D;
+            --atlas-rule: #C8D4CD;
+            --atlas-muted: #586A63;
+        }
+        [data-testid="stAppViewContainer"] {
+            background: var(--atlas-paper);
+            color: var(--atlas-ink);
+            font-family: "Aptos", "Segoe UI Variable", "Segoe UI", sans-serif;
+            font-variant-numeric: tabular-nums;
+        }
+        header[data-testid="stHeader"] {
+            background: transparent;
+        }
+        [data-testid="stSidebar"] > div:first-child {
+            background: var(--atlas-evergreen);
+            border-right: 1px solid #2E514A;
+        }
+        [data-testid="stSidebar"] h1,
+        [data-testid="stSidebar"] h2,
+        [data-testid="stSidebar"] h3,
+        [data-testid="stSidebar"] p,
+        [data-testid="stSidebar"] label,
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
+            color: #EAF2ED;
+        }
+        [data-testid="stSidebar"] [data-baseweb="select"] > div {
+            background: var(--atlas-white);
+            border-color: #9BAFA5;
+        }
+        [data-testid="stSidebar"] [data-baseweb="select"] * {
+            color: var(--atlas-ink);
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label {
+            border-radius: 4px;
+            padding: 0.28rem 0.45rem;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadioOption"]:not([data-selected="true"]) > div > div:first-child {
+            background: transparent !important;
+            border-color: #AFC7BD !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadioOption"]:not([data-selected="true"]) > div > div:first-child > div {
+            background: transparent !important;
+        }
+        .main .block-container {
+            max-width: 1560px;
+            padding: 2.1rem clamp(1.25rem, 3.5vw, 3.25rem) 3rem;
+        }
+        main h1 {
+            color: var(--atlas-evergreen);
+            font-size: clamp(1.9rem, 3vw, 2.55rem);
+            font-weight: 650;
+            letter-spacing: -0.045em;
+            line-height: 1.12;
+            margin-bottom: 0.35rem;
+        }
+        main h2 {
+            border-left: 3px solid var(--atlas-teal);
+            color: var(--atlas-evergreen);
+            font-size: 1.35rem;
+            font-weight: 620;
+            letter-spacing: -0.025em;
+            padding-left: 0.7rem;
+        }
+        main h3 {
+            color: var(--atlas-evergreen);
+            font-size: 1.15rem;
+            font-weight: 620;
+            line-height: 1.3;
+        }
+        [data-testid="stCaptionContainer"] {
+            color: var(--atlas-muted);
+        }
+        main [data-testid="stMetric"] {
+            background: transparent;
+            border-left: 1px solid var(--atlas-rule);
+            padding: 0.25rem 0.9rem;
+        }
+        main [data-testid="stHorizontalBlock"] > div:first-child [data-testid="stMetric"] {
+            border-left: 0;
+            padding-left: 0.1rem;
+        }
+        [data-testid="stMetricLabel"] {
+            color: var(--atlas-muted);
+            font-size: 0.88rem;
+            font-weight: 550;
+        }
+        [data-testid="stMetricValue"] {
+            color: var(--atlas-evergreen);
+            font-size: clamp(1.2rem, 1.55vw, 1.4rem);
+            font-weight: 650;
+            letter-spacing: -0.035em;
+        }
+        [data-testid="stDataFrame"] {
+            border: 1px solid #D7E1DA;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+        [data-testid="stDownloadButton"] button {
+            background: var(--atlas-teal);
+            border: 1px solid var(--atlas-teal);
+            color: var(--atlas-white);
+        }
+        [data-testid="stDownloadButton"] button:hover {
+            background: var(--atlas-evergreen);
+            border-color: var(--atlas-evergreen);
+            color: var(--atlas-white);
+        }
+        button:focus-visible,
+        input:focus-visible,
+        [role="combobox"]:focus-visible {
+            outline: 3px solid var(--atlas-brass) !important;
+            outline-offset: 2px;
+        }
+        [data-testid="stRadioOption"]:focus-within {
+            outline: 3px solid var(--atlas-brass);
+            outline-offset: 2px;
+        }
+        @media (max-width: 640px) {
+            .main .block-container {
+                padding: 1.4rem 1rem 2rem;
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+                animation-duration: 0.01ms !important;
+            }
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def show_priority_disclaimer() -> None:
@@ -226,8 +387,8 @@ def render_sidebar(dataset: dp.Dataset) -> tuple[str, int, str | None, str | Non
 
 
 def render_overview(dataset: dp.Dataset, year: int, state: str | None, category: str | None) -> None:
-    st.title("Crime Pattern & Public-Safety Resource Dashboard")
-    st.caption("State-level analysis of registered crime and public-safety resource indicators.")
+    st.title("Crime patterns across states")
+    st.caption("Registered cases, population-adjusted rates, and public-safety planning indicators.")
     filtered = dataset.state_year(category)
     current = filtered[filtered["year"] == year]
     if state:
@@ -243,7 +404,7 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
     ranking = priority(dataset, year)
     top_priority = ranking.dropna(subset=["priority_score"]).head(1)
 
-    kpis = st.columns(4)
+    kpis = st.columns([1.1, 0.9, 1.25, 1.1])
     kpis[0].metric("Registered cases", number(total_cases))
     kpis[1].metric("Pooled rate / lakh", number(avg_rate, 1))
     kpis[2].metric(
@@ -262,9 +423,15 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
         st.subheader("Crime trend")
         series = filtered if not state else filtered[filtered["state"] == state]
         trend = series.groupby("year", as_index=False)["cases"].sum().set_index("year")
-        st.line_chart(trend.reset_index(), x="year", y="cases", y_label="Registered cases")
+        st.line_chart(
+            trend.reset_index(),
+            x="year",
+            y="cases",
+            y_label="Registered cases",
+            color=CHART_COLORS[0],
+        )
     with right:
-        st.subheader(f"Category distribution · {year}")
+        st.subheader(f"Category totals · {year}")
         crime_year = dataset.crime[dataset.crime["year"] == year]
         if state:
             crime_year = crime_year[crime_year["state"] == state]
@@ -274,7 +441,7 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
         if categories.empty:
             st.info("No category data for this selection.")
         else:
-            st.bar_chart(categories, horizontal=True)
+            st.bar_chart(categories, horizontal=True, color=CHART_COLORS[0])
 
     st.subheader("Compare two states")
     if len(dataset.states) < 2:
@@ -325,6 +492,7 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
                 x="year",
                 y=[first_state, second_state],
                 y_label="Registered cases",
+                color=CHART_COLORS[:2],
             )
 
     st.subheader("Priority ranking")
@@ -359,7 +527,14 @@ def render_trends(dataset: dp.Dataset, category: str | None) -> None:
     if not chart_columns or not chart[chart_columns].notna().any().any():
         st.info("No trend data is available for this selection.")
         return
-    st.line_chart(chart, x="year", y=chart_columns, y_label=metric)
+    colors = chart_colors(len(chart_columns))
+    st.line_chart(
+        chart,
+        x="year",
+        y=chart_columns,
+        y_label=metric,
+        color=colors[0] if len(colors) == 1 else colors,
+    )
     st.subheader("Period comparison")
     st.caption(
         f"{metric} · {start_year} to {end_year}. National rates use pooled cases "
@@ -395,7 +570,11 @@ def render_categories(dataset: dp.Dataset, year: int, state: str | None) -> None
     with left:
         st.subheader(f"Category totals · {year}")
         if not totals.empty:
-            st.bar_chart(totals.set_index("category")["cases"], horizontal=True)
+            st.bar_chart(
+                totals.set_index("category")["cases"],
+                horizontal=True,
+                color=CHART_COLORS[0],
+            )
         else:
             st.info("No category data for this selection.")
     with right:
@@ -405,7 +584,14 @@ def render_categories(dataset: dp.Dataset, year: int, state: str | None) -> None
             history = history[history["state"] == state]
         chart = history.pivot_table(index="year", columns="category", values="cases", aggfunc="sum").fillna(0)
         chart = chart.reset_index()
-        st.line_chart(chart, x="year", y=chart.columns[chart.columns != "year"].tolist())
+        trend_columns = chart.columns[chart.columns != "year"].tolist()
+        colors = chart_colors(len(trend_columns))
+        st.line_chart(
+            chart,
+            x="year",
+            y=trend_columns,
+            color=colors[0] if len(colors) == 1 else colors,
+        )
     st.dataframe(totals, hide_index=True, width="stretch")
 
 
@@ -434,13 +620,19 @@ def render_state(dataset: dp.Dataset, year: int, state: str | None) -> None:
     with left:
         st.subheader("Registered crime over time")
         history = sy[sy["state"] == selected].set_index("year")
-        st.line_chart(history.reset_index(), x="year", y="cases", y_label="Registered cases")
+        st.line_chart(
+            history.reset_index(),
+            x="year",
+            y="cases",
+            y_label="Registered cases",
+            color=CHART_COLORS[0],
+        )
     with right:
         st.subheader(f"Category distribution · {year}")
         categories = dataset.crime[
             (dataset.crime["state"] == selected) & (dataset.crime["year"] == year)
         ].groupby("category")["cases"].sum().sort_values(ascending=False)
-        st.bar_chart(categories, horizontal=True)
+        st.bar_chart(categories, horizontal=True, color=CHART_COLORS[0])
     if not state_priority.empty:
         r = state_priority.iloc[0]
         st.subheader("Priority score breakdown")
@@ -498,7 +690,7 @@ def render_map(dataset: dp.Dataset, year: int) -> None:
         layers=[layer],
         initial_view_state=pdk.ViewState(latitude=22.5, longitude=82.5, zoom=4.2, pitch=0),
         map_provider="carto",
-        map_style="dark",
+        map_style="light",
         tooltip={
             "html": (
                 "<b>{state}</b><br/>"
@@ -507,8 +699,8 @@ def render_map(dataset: dp.Dataset, year: int) -> None:
                 "Rate: <b>{rate_display}</b> per lakh"
             ),
             "style": {
-                "backgroundColor": "#111c2f",
-                "color": "#f3f4f6",
+                "backgroundColor": "#173832",
+                "color": "#EAF2ED",
                 "fontFamily": "sans-serif",
                 "zIndex": "10000",
             },
@@ -538,7 +730,11 @@ def render_priority(dataset: dp.Dataset, year: int) -> None:
     normalized = normalise_weights(weights)
     st.caption("Normalized weights: " + " · ".join(f"{key.title()} {value:.0%}" for key, value in normalized.items()))
     ranking = priority(dataset, year, normalized)
-    st.bar_chart(ranking.set_index("state")["priority_score"].dropna().head(15), horizontal=True)
+    st.bar_chart(
+        ranking.set_index("state")["priority_score"].dropna().head(15),
+        horizontal=True,
+        color=CHART_COLORS[1],
+    )
     st.dataframe(ranking, hide_index=True, width="stretch")
 
 
@@ -576,6 +772,7 @@ def render_about(dataset: dp.Dataset) -> None:
 
 def main() -> None:
     st.set_page_config(page_title="Crime & Public-Safety Dashboard", page_icon="📊", layout="wide")
+    apply_dashboard_styles()
     try:
         dataset = get_dataset()
         page, year, state, category = render_sidebar(dataset)
