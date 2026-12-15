@@ -65,7 +65,7 @@ The year column is optional. State names are normalized, invalid rows dropped, a
 ## Dashboard features
 
 - Overview KPIs and priority ranking
-- Historical trends and state comparisons
+- Historical trends with selectable year ranges, state comparisons, period-change summaries, and CSV export
 - Crime category totals and trends
 - State-level details and priority-score explanation
 - Approximate state-center map markers (not boundary geometry)

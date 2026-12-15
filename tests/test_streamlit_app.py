@@ -2,9 +2,15 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+import pandas as pd
 from streamlit.testing.v1 import AppTest
 
-from streamlit_app import build_map_data, load_default_dataset, upload_datasets
+from streamlit_app import (
+    build_map_data,
+    build_trend_comparison,
+    load_default_dataset,
+    upload_datasets,
+)
 
 
 class StreamlitAppTests(unittest.TestCase):
@@ -63,6 +69,44 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertEqual(marker["rate"], expected["rate"])
         self.assertEqual(marker["cases_display"], f"{expected['cases']:,.0f}")
         self.assertEqual(marker["rate_display"], f"{expected['rate']:,.1f}")
+
+    def test_trend_comparison_uses_selected_year_range(self):
+        dataset = load_default_dataset()
+        start_year, end_year = dataset.years[1], dataset.years[-1]
+        chart, comparison = build_trend_comparison(
+            dataset.state_year(), "cases", ["Kerala"], start_year, end_year
+        )
+        state_data = dataset.state_year()
+        start = state_data[
+            (state_data["state"] == "Kerala") & (state_data["year"] == start_year)
+        ]["cases"].iloc[0]
+        end = state_data[
+            (state_data["state"] == "Kerala") & (state_data["year"] == end_year)
+        ]["cases"].iloc[0]
+
+        self.assertEqual(chart["year"].tolist(), dataset.years[1:])
+        self.assertEqual(comparison.iloc[0][str(start_year)], start)
+        self.assertEqual(comparison.iloc[0][str(end_year)], end)
+        self.assertAlmostEqual(comparison.iloc[0]["Change (%)"], (end - start) / start * 100)
+
+    def test_national_rate_comparison_is_pooled_and_handles_missing_start(self):
+        dataset = load_default_dataset()
+        data = dataset.state_year()
+        start_year, end_year = dataset.years[:2]
+        incomplete = data[~((data["state"] == "Kerala") & (data["year"] == start_year))]
+        _, state_comparison = build_trend_comparison(
+            incomplete, "cases", ["Kerala"], start_year, end_year
+        )
+        self.assertTrue(pd.isna(state_comparison.iloc[0][str(start_year)]))
+        self.assertTrue(pd.isna(state_comparison.iloc[0]["Absolute change"]))
+
+        chart, national = build_trend_comparison(
+            data, "rate", [], start_year, end_year
+        )
+        expected = data[data["year"] == end_year]
+        expected_rate = expected["cases"].sum() / expected["population"].sum() * 100_000
+        self.assertAlmostEqual(national.iloc[0][str(end_year)], expected_rate)
+        self.assertIn("India (pooled rate)", chart.columns)
 
 
 if __name__ == "__main__":

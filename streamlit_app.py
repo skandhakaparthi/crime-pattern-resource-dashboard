@@ -75,6 +75,65 @@ def show_priority_disclaimer() -> None:
     st.caption("Exploratory planning score · Provisional weights; not a validated prediction.")
 
 
+def build_trend_comparison(
+    state_year: pd.DataFrame,
+    column: str,
+    selected_states: list[str],
+    start_year: int,
+    end_year: int,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    period = state_year[state_year["year"].between(start_year, end_year)]
+    if selected_states:
+        selected = period[period["state"].isin(selected_states)]
+        chart = selected.pivot(index="year", columns="state", values=column)
+        comparison_states = selected_states
+        comparison_data = state_year[state_year["state"].isin(selected_states)]
+    else:
+        if column == "rate":
+            valid = period[period["population"].notna()]
+            cases = valid.groupby("year")["cases"].sum()
+            population = valid.groupby("year")["population"].sum()
+            chart = (cases / population * dp.LAKH).to_frame("India (pooled rate)")
+            comparison_data = state_year[state_year["population"].notna()]
+        else:
+            chart = period.groupby("year")["cases"].sum().to_frame("India (all states)")
+            comparison_data = state_year
+        comparison_states = [chart.columns[0]]
+
+    chart = chart.reset_index()
+    rows = []
+    for state_name in comparison_states:
+        if selected_states:
+            values = comparison_data[comparison_data["state"] == state_name].set_index("year")[column]
+        elif column == "rate":
+            valid = comparison_data[comparison_data["population"].notna()]
+            cases = valid.groupby("year")["cases"].sum()
+            population = valid.groupby("year")["population"].sum()
+            values = cases / population * dp.LAKH
+        else:
+            values = comparison_data.groupby("year")["cases"].sum()
+
+        start_value = values.get(start_year, float("nan"))
+        end_value = values.get(end_year, float("nan"))
+        has_endpoints = pd.notna(start_value) and pd.notna(end_value)
+        change = end_value - start_value if has_endpoints else float("nan")
+        pct_change = (
+            change / start_value * 100
+            if has_endpoints and start_value != 0
+            else float("nan")
+        )
+        rows.append(
+            {
+                "State / area": state_name,
+                f"{start_year}": start_value,
+                f"{end_year}": end_value,
+                "Absolute change": change,
+                "Change (%)": pct_change,
+            }
+        )
+    return chart, pd.DataFrame(rows)
+
+
 def priority(dataset: dp.Dataset, year: int, weights: dict | None = None) -> pd.DataFrame:
     return compute_priority(dataset.state_year(), dataset.crime, year, weights)
 
@@ -220,27 +279,47 @@ def render_trends(dataset: dp.Dataset, category: str | None) -> None:
     selected_states = st.multiselect("Compare states (leave empty for national total)", dataset.states)
     sy = dataset.state_year(category)
     column = "cases" if metric == "Registered cases" else "rate"
-    if selected_states:
-        chart = sy[sy["state"].isin(selected_states)].pivot(index="year", columns="state", values=column)
+    if len(dataset.years) > 1:
+        year_range = st.select_slider(
+            "Year range",
+            options=dataset.years,
+            value=(dataset.years[0], dataset.years[-1]),
+        )
     else:
-        if metric == "Registered cases":
-            chart = sy.groupby("year")["cases"].sum().to_frame("India (all states)")
-        else:
-            with_population = sy[sy["population"].notna()]
-            cases = with_population.groupby("year")["cases"].sum()
-            population = with_population.groupby("year")["population"].sum()
-            chart = (cases / population * dp.LAKH).to_frame("India (pooled rate)")
-    chart = chart.reset_index()
-    st.line_chart(chart, x="year", y=chart.columns[chart.columns != "year"].tolist(), y_label=metric)
-    if selected_states:
-        for state_name in selected_states:
-            section = sy[sy["state"] == state_name].set_index("year")[column]
-            first, last = section.iloc[0], section.iloc[-1]
-            change = None if first == 0 else (last - first) / first * 100
-            st.caption(
-                f"{state_name}: {number(first, 1)} ({dataset.years[0]}) → "
-                f"{number(last, 1)} ({dataset.years[-1]}); change {number(change, 1)}%."
-            )
+        year_range = (dataset.years[0], dataset.years[0])
+        st.caption(f"Dataset year: {dataset.years[0]}")
+    start_year, end_year = year_range
+    chart, comparison = build_trend_comparison(
+        sy, column, selected_states, start_year, end_year
+    )
+    chart_columns = chart.columns[chart.columns != "year"].tolist()
+    if not chart_columns or not chart[chart_columns].notna().any().any():
+        st.info("No trend data is available for this selection.")
+        return
+    st.line_chart(chart, x="year", y=chart_columns, y_label=metric)
+    st.subheader("Period comparison")
+    st.caption(
+        f"{metric} · {start_year} to {end_year}. National rates use pooled cases "
+        "and population for states with population data."
+        if not selected_states and column == "rate"
+        else f"{metric} · {start_year} to {end_year}."
+    )
+    display_comparison = comparison.copy()
+    decimals = 0 if column == "cases" else 1
+    for value_column in (str(start_year), str(end_year), "Absolute change"):
+        display_comparison[value_column] = display_comparison[value_column].map(
+            lambda value: number(value, decimals)
+        )
+    display_comparison["Change (%)"] = display_comparison["Change (%)"].map(
+        lambda value: f"{number(value, 1)}%" if pd.notna(value) else "—"
+    )
+    st.dataframe(display_comparison, hide_index=True, width="stretch")
+    st.download_button(
+        "Download comparison CSV",
+        comparison.to_csv(index=False).encode("utf-8"),
+        file_name="crime-trend-comparison.csv",
+        mime="text/csv",
+    )
 
 
 def render_categories(dataset: dp.Dataset, year: int, state: str | None) -> None:
