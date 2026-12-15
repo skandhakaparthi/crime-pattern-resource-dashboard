@@ -134,6 +134,18 @@ def build_trend_comparison(
     return chart, pd.DataFrame(rows)
 
 
+def build_state_comparison(
+    dataset: dp.Dataset,
+    first_state: str,
+    second_state: str,
+    year: int,
+    category: str | None,
+) -> pd.DataFrame:
+    data = dataset.state_year(category)
+    selected = data[(data["year"] == year) & data["state"].isin([first_state, second_state])]
+    return selected.set_index("state").reindex([first_state, second_state]).rename_axis("state").reset_index()
+
+
 def priority(dataset: dp.Dataset, year: int, weights: dict | None = None) -> pd.DataFrame:
     return compute_priority(dataset.state_year(), dataset.crime, year, weights)
 
@@ -244,6 +256,57 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
         top_priority.iloc[0]["state"] if not top_priority.empty else "—",
         f"Score {number(top_priority.iloc[0]['priority_score'], 1)}" if not top_priority.empty else None,
     )
+
+    st.subheader("Compare two states")
+    if len(dataset.states) < 2:
+        st.info("Upload a dataset containing at least two states to compare them.")
+    else:
+        first_column, second_column = st.columns(2)
+        first_state = first_column.selectbox(
+            "First state / UT",
+            dataset.states,
+            index=0,
+            key="overview_compare_first",
+        )
+        second_state = second_column.selectbox(
+            "Second state / UT",
+            dataset.states,
+            index=1,
+            key="overview_compare_second",
+        )
+        if first_state == second_state:
+            st.info("Choose two different states to compare.")
+        else:
+            st.caption(
+                f"Year: {year} · Category: {category or 'All categories'}. "
+                "The sidebar state filter does not affect this comparison."
+            )
+            comparison = build_state_comparison(
+                dataset, first_state, second_state, year, category
+            ).set_index("state")
+            state_columns = st.columns(2)
+            for column, state_name in zip(state_columns, [first_state, second_state]):
+                row = comparison.loc[state_name]
+                with column:
+                    st.markdown(f"#### {state_name}")
+                    metrics = st.columns(3)
+                    metrics[0].metric("Registered cases", number(row["cases"]))
+                    metrics[1].metric("Population", number(row["population"]))
+                    metrics[2].metric("Rate / lakh", number(row["rate"], 1))
+
+            trend_chart, _ = build_trend_comparison(
+                filtered,
+                "cases",
+                [first_state, second_state],
+                dataset.years[0],
+                dataset.years[-1],
+            )
+            st.line_chart(
+                trend_chart,
+                x="year",
+                y=[first_state, second_state],
+                y_label="Registered cases",
+            )
 
     left, right = st.columns([1.5, 1])
     with left:

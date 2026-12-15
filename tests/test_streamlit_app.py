@@ -7,6 +7,7 @@ from streamlit.testing.v1 import AppTest
 
 from streamlit_app import (
     build_map_data,
+    build_state_comparison,
     build_trend_comparison,
     load_default_dataset,
     upload_datasets,
@@ -107,6 +108,23 @@ class StreamlitAppTests(unittest.TestCase):
         expected_rate = expected["cases"].sum() / expected["population"].sum() * 100_000
         self.assertAlmostEqual(national.iloc[0][str(end_year)], expected_rate)
         self.assertIn("India (pooled rate)", chart.columns)
+
+    def test_overview_state_comparison_uses_selected_year_and_category(self):
+        dataset = load_default_dataset()
+        state_a, state_b = dataset.states[:2]
+        year = dataset.years[-1]
+        comparison = build_state_comparison(dataset, state_a, state_b, year, "Murder")
+        expected = dataset.state_year("Murder").set_index("state")
+
+        self.assertEqual(comparison["state"].tolist(), [state_a, state_b])
+        for state_name in (state_a, state_b):
+            row = comparison.set_index("state").loc[state_name]
+            expected_row = expected.loc[state_name]
+            self.assertEqual(row["cases"], expected_row.loc[expected_row["year"] == year, "cases"].iloc[0])
+
+        missing_year = dataset.years[-1] + 1
+        missing = build_state_comparison(dataset, state_a, state_b, missing_year, None)
+        self.assertTrue(pd.isna(missing.iloc[0]["cases"]))
 
 
 if __name__ == "__main__":
