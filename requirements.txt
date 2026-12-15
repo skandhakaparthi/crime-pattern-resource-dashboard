@@ -1,4 +1,5 @@
 streamlit>=1.50
+pydeck>=0.8.0
 fastapi>=0.110
 uvicorn[standard]>=0.29
 pandas>=2.2

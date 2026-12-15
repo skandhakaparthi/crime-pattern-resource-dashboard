@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pydeck as pdk
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parent
@@ -316,20 +317,62 @@ def render_state(dataset: dp.Dataset, year: int, state: str | None) -> None:
         st.caption(f"Missing data: {r['data_notes'] or 'none'}")
 
 
-def render_map(dataset: dp.Dataset, year: int) -> None:
-    st.title("State Map")
-    st.caption("Markers show approximate state/UT centers, not administrative boundaries.")
-    if not STATE_CENTERS:
-        st.info("No map coordinates are available.")
-        return
+def build_map_data(dataset: dp.Dataset, year: int) -> pd.DataFrame:
     data = dataset.state_year()
     data = data[(data["year"] == year) & data["state"].isin(STATE_CENTERS)].copy()
     data["latitude"] = data["state"].map(lambda name: STATE_CENTERS[name][0])
     data["longitude"] = data["state"].map(lambda name: STATE_CENTERS[name][1])
+    data["cases_display"] = data["cases"].map(number)
+    data["population_display"] = data["population"].map(number)
+    data["rate_display"] = data["rate"].map(lambda value: number(value, 1))
+    return data
+
+
+def render_map(dataset: dp.Dataset, year: int) -> None:
+    st.title("State Map")
+    st.caption("Hover over a marker to see state values. Marker locations are approximate state/UT centers.")
+    if not STATE_CENTERS:
+        st.info("No map coordinates are available.")
+        return
+    data = build_map_data(dataset, year)
     if data.empty:
         st.info("No mapped data for this year.")
         return
-    st.map(data, latitude="latitude", longitude="longitude", size=35, color="#ef4444")
+    layer = pdk.Layer(
+        "ScatterplotLayer",
+        data=data,
+        get_position="[longitude, latitude]",
+        get_radius=45000,
+        radius_min_pixels=6,
+        radius_max_pixels=18,
+        get_fill_color="[22, 166, 184, 210]",
+        get_line_color="[255, 255, 255, 230]",
+        line_width_min_pixels=1,
+        stroked=True,
+        pickable=True,
+        auto_highlight=True,
+    )
+    deck = pdk.Deck(
+        layers=[layer],
+        initial_view_state=pdk.ViewState(latitude=22.5, longitude=82.5, zoom=4.2, pitch=0),
+        map_provider="carto",
+        map_style="dark",
+        tooltip={
+            "html": (
+                "<b>{state}</b><br/>"
+                "Registered cases: <b>{cases_display}</b><br/>"
+                "Population: <b>{population_display}</b><br/>"
+                "Rate: <b>{rate_display}</b> per lakh"
+            ),
+            "style": {
+                "backgroundColor": "#111c2f",
+                "color": "#f3f4f6",
+                "fontFamily": "sans-serif",
+                "zIndex": "10000",
+            },
+        },
+    )
+    st.pydeck_chart(deck, width="stretch", height=480)
     st.dataframe(
         data[["state", "cases", "population", "rate"]].sort_values("rate", ascending=False),
         hide_index=True,

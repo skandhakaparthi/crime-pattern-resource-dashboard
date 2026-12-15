@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 from streamlit.testing.v1 import AppTest
 
-from streamlit_app import load_default_dataset, upload_datasets
+from streamlit_app import build_map_data, load_default_dataset, upload_datasets
 
 
 class StreamlitAppTests(unittest.TestCase):
@@ -50,6 +50,19 @@ class StreamlitAppTests(unittest.TestCase):
         crime = SimpleNamespace(name="invalid.csv", getvalue=lambda: b"not,a,crime,csv\n1,2,3,4\n")
         with self.assertRaises(ValueError):
             upload_datasets(load_default_dataset(), crime, None)
+
+    def test_map_data_contains_hover_values_for_selected_year(self):
+        dataset = load_default_dataset()
+        map_data = build_map_data(dataset, 2022).set_index("state")
+        expected = dataset.state_year()
+        expected = expected[(expected["state"] == "Kerala") & (expected["year"] == 2022)].iloc[0]
+        marker = map_data.loc["Kerala"]
+
+        self.assertEqual(marker["cases"], expected["cases"])
+        self.assertEqual(marker["population"], expected["population"])
+        self.assertEqual(marker["rate"], expected["rate"])
+        self.assertEqual(marker["cases_display"], f"{expected['cases']:,.0f}")
+        self.assertEqual(marker["rate_display"], f"{expected['rate']:,.1f}")
 
 
 if __name__ == "__main__":
