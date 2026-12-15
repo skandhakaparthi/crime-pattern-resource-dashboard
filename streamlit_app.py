@@ -71,10 +71,7 @@ def number(value: object, decimals: int = 0) -> str:
 
 
 def show_priority_disclaimer() -> None:
-    st.info(
-        "Resource-priority scores are analytical planning indicators based on "
-        "provisional weights, not validated predictions or individual risk assessments."
-    )
+    st.caption("Exploratory planning score · Provisional weights; not a validated prediction.")
 
 
 def priority(dataset: dp.Dataset, year: int, weights: dict | None = None) -> pd.DataFrame:
@@ -109,9 +106,20 @@ def upload_datasets(dataset: dp.Dataset, crime_file, population_file) -> dp.Data
 
 def render_sidebar(dataset: dp.Dataset) -> tuple[str, int, str | None, str | None]:
     st.sidebar.title("Crime & Public Safety")
-    st.sidebar.caption(dataset.label)
     if dataset.synthetic:
-        st.sidebar.warning("Synthetic demo data — not NCRB data.")
+        st.sidebar.markdown(
+            """
+            <div style="display:inline-flex;gap:.45rem;align-items:center;margin:.15rem 0 .65rem;
+                        padding:.3rem .6rem;border:1px solid #d97706;border-radius:999px;
+                        color:#fcd9a5;background:#d9770618;font-size:.72rem">
+              <strong style="letter-spacing:.06em">DEMO DATA</strong>
+              <span>synthetic · not NCRB</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.sidebar.caption(dataset.label)
 
     page = st.sidebar.radio(
         "Dashboard",
@@ -176,9 +184,6 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
         top_priority.iloc[0]["state"] if not top_priority.empty else "—",
         f"Score {number(top_priority.iloc[0]['priority_score'], 1)}" if not top_priority.empty else None,
     )
-
-    if dataset.synthetic:
-        st.warning("All displayed figures use synthetic demonstration data. They are not official crime statistics.")
 
     left, right = st.columns([1.5, 1])
     with left:

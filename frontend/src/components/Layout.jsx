@@ -50,8 +50,9 @@ export default function Layout({ page, onNavigate, dataset, onUpload, children }
           <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={22} /></button>
           <div className="min-w-0 flex-1 truncate text-xs text-slate-400">State-level statistical analysis · no individual-level data</div>
           {dataset && (
-            <span className={`max-w-[55%] truncate rounded-full border px-3 py-1 text-xs ${dataset.synthetic ? "border-brand-orange/50 bg-brand-orange/10 text-orange-200" : "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"}`}>
-              {dataset.label}
+            <span title={dataset.synthetic ? "Synthetic demonstration data; not official NCRB data." : dataset.label}
+              className={`max-w-[55%] truncate rounded-full border px-3 py-1 text-xs ${dataset.synthetic ? "border-brand-orange/50 bg-brand-orange/10 text-orange-200" : "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"}`}>
+              {dataset.synthetic ? "DEMO DATA · Synthetic, not NCRB" : dataset.label}
             </span>
           )}
         </header>

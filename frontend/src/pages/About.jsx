@@ -17,9 +17,9 @@ export default function About() {
           </ul>
         </Card>
         <Card title="Loaded dataset">
-          <p className="text-sm text-slate-300">{d.label}</p>
+          <p className="text-sm text-slate-300">{d.synthetic ? "Demonstration dataset" : d.label}</p>
           <p className="mt-1 text-xs text-slate-400">{d.rows} rows · {meta.years[0]}–{meta.years[meta.years.length - 1]} · {meta.states.length} states/UTs · {meta.categories.length} categories · population {d.has_population ? "available" : "missing"}</p>
-          {d.synthetic && <p className="mt-2 rounded-lg bg-brand-orange/10 p-2 text-xs text-orange-200">This is synthetic demonstration data, not NCRB data. Upload real CSVs from the sidebar.</p>}
+          {d.synthetic && <p className="mt-2 rounded-lg bg-brand-orange/10 p-2 text-xs text-orange-200">Synthetic demonstration figures, not official NCRB statistics. Upload a verified dataset from the sidebar.</p>}
           {d.notes.map((n) => <p key={n} className="mt-1 text-xs text-slate-400">• {n}</p>)}
         </Card>
         <Card className="xl:col-span-2" title="Priority score calculation">

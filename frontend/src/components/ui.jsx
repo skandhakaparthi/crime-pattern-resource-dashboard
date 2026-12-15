@@ -62,7 +62,8 @@ export const PageHeader = ({ title, desc }) => (
 );
 
 export const Disclaimer = () => (
-  <p className="rounded-xl border border-brand-orange/30 bg-brand-orange/10 px-4 py-2.5 text-xs text-orange-200">
-    The Resource-Priority Score is an analytical planning indicator built from provisional, configurable weights. It is not a validated prediction and says nothing about individuals.
+  <p className="text-xs text-slate-400">
+    <span className="mr-2 font-semibold uppercase tracking-wide text-brand-orange">Method note</span>
+    Exploratory score · Provisional weights; not a validated prediction.
   </p>
 );
