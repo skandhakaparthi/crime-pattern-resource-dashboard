@@ -1090,20 +1090,26 @@ def render_map(dataset: dp.Dataset, year: int, category: str | None) -> None:
         get_line_color=[255, 255, 255, 230],
         line_width_min_pixels=0.8,
     )
+    tooltip_fields = [
+        "<b>{state}</b>",
+        f"{metric}: <b>{{metric_display}}</b>",
+    ]
+    if metric != "Registered cases":
+        tooltip_fields.append("Registered cases: {cases_display}")
+    tooltip_fields.extend(
+        [
+            "Population: {population_display}",
+            "Rate / lakh: {rate_display}",
+            "Priority score: {priority_display}",
+        ]
+    )
     deck = pdk.Deck(
         layers=[layer],
         initial_view_state=pdk.ViewState(latitude=22.5, longitude=82.5, zoom=3.7, pitch=0),
         map_provider="carto",
         map_style="light",
         tooltip={
-            "html": (
-                "<b>{properties.state}</b><br/>"
-                f"{metric}: <b>{{properties.metric_display}}</b><br/>"
-                "Registered cases: {properties.cases_display}<br/>"
-                "Population: {properties.population_display}<br/>"
-                "Rate / lakh: {properties.rate_display}<br/>"
-                "Priority score: {properties.priority_display}"
-            ),
+            "html": "<br/>".join(tooltip_fields),
             "style": {
                 "backgroundColor": "#173832",
                 "color": "#EAF2ED",
