@@ -1,0 +1,162 @@
+CRIME PATTERN & PUBLIC-SAFETY ANALYTICS AND RESOURCE PLANNING SYSTEM
+
+PROJECT SUMMARY
+
+This is a state-level public-safety analytics dashboard for exploring
+registered crime data, historical patterns, and provisional resource-planning
+indicators. The primary deployed interface is Streamlit. The repository also
+retains a FastAPI backend and a React + Vite frontend.
+
+The project is descriptive and exploratory. It does not predict individual
+criminal behavior, profile people, label communities as dangerous, or replace
+official statistics and policy decisions.
+
+LIVE APPLICATION
+
+https://crime-pattern-resource-dashboard.streamlit.app/
+
+CURRENT ARCHITECTURE
+
+- streamlit_app.py: primary deployed dashboard and feature pages.
+- backend/data_processor.py: data loading, normalization, rates, and validation.
+- backend/analytics.py: anomaly screening, trend tests, clustering, similarity,
+  and hypothetical allocation calculations.
+- backend/priority_score.py: transparent configurable planning score.
+- backend/data/: sample datasets and attributed India boundary GeoJSON.
+- frontend/: retained React + Vite application.
+- backend/main.py: retained FastAPI API.
+- tests/test_streamlit_app.py: focused dashboard and analytics tests.
+
+CURRENT DASHBOARD FEATURES
+
+1. Overview
+   Shows registered cases, pooled population-normalized rate, year-over-year
+   context, high and low rate states, priority ranking, coverage counts,
+   category distribution, and a direct two-state comparison. Its CSV export
+   follows the active year, state, and category filters and includes dataset
+   provenance.
+
+2. Crime Trends
+   Compares case counts or rates over a selected year range and across states.
+   Provides period changes, CSV export, and a Mann-Kendall monotonic trend
+   screening. The test reports insufficient observations when fewer than five
+   values are available; statistical significance does not establish cause.
+
+3. Crime Categories
+   Shows category totals, percentage shares, historical trends, and changes
+   from the previous available year.
+
+4. State Analysis
+   Shows a state's cases, population, rate, historical trend, crime-category
+   breakdown, and priority-score components.
+
+5. Geographic Intelligence
+   Displays an interactive India state and union-territory choropleth for
+   registered cases, rate per lakh, or priority score. Hover details show
+   metrics; selecting a mapped region can open its state analysis. Boundary
+   mismatches and missing metrics are shown distinctly.
+
+6. Anomaly Detection
+   Screens each state's crime-category history against the median of up to
+   three previous available observations using robust
+   median-absolute-deviation or rolling z-score
+   methods. Users can choose case counts or rates when population data is
+   available, adjust the baseline size and threshold, and download results.
+   A flag is a statistical observation, not proof of a crime surge.
+
+7. Pattern Discovery
+   Compares state category mixes or category-specific rates, ranks similar
+   states, and groups patterns using deterministic K-means clustering with a
+   two-component projection for visualization. Similarity does not imply
+   shared causes or circumstances.
+
+8. Resource Priority
+   Allows users to adjust trend, severity, and rate weights. It displays
+   rankings and how ranks change relative to the default assumptions.
+   State-level analysis shows score components and contributions.
+
+9. Allocation Simulator
+   Compares equal, priority-proportional, and user-entered percentage
+   allocations for a hypothetical budget. Custom scenarios can be saved for
+   comparison during the current session and downloaded. They are not actual
+   staffing, enforcement, or public-spending recommendations.
+
+10. Data Management
+    Shows dataset provenance and coverage, missing population rows, and
+    row-level CSV validation findings and state-year coverage for uploaded
+    crime and population data. Invalid crime rows are excluded from calculations
+    and surfaced as errors; normalization and duplicate handling are surfaced
+    as warnings. Findings can be downloaded.
+
+11. Report Generator
+    Creates a downloadable PDF with the selected scope, summary metrics,
+    category totals, trends, priority scores, anomaly screening, provenance,
+    and limitations.
+
+12. AI Dashboard Assistant
+    Answers a limited set of supported questions locally from computed
+    aggregates. An optional Gemini explanation is available only when
+    GEMINI_API_KEY is configured and the user explicitly consents for that
+    question. Only the question and computed aggregate facts are sent to
+    Gemini; raw uploaded rows are not sent. The assistant does not execute
+    generated code or make crime predictions.
+
+DATA AND IMPORTANT LIMITATIONS
+
+The included crime and population samples are synthetic demonstration data,
+not official NCRB statistics. Results from uploaded datasets depend on their
+accuracy, completeness, definitions, and reporting practices. Registered
+cases are not the same as actual crime prevalence. Population-based rates
+require suitable population data.
+
+The planning score defaults to:
+
+  Score = 0.30 x Trend + 0.30 x Severity + 0.40 x Rate
+
+Its weights are adjustable and its components are scaled for comparison.
+Missing components are handled by the scoring method. This is a provisional
+planning indicator, not a validated prediction, probability, or individual
+or community risk assessment.
+
+Anomaly results depend on the available history and chosen threshold. State
+clusters are exploratory summaries. Neither should be used to assert
+causation, danger, or individual risk.
+
+The India boundary GeoJSON is from geoBoundaries, with the DataMeet India
+community credited as the boundary source. It is licensed under Creative
+Commons Attribution 2.5 India (CC BY 2.5 IN). See backend/data/ATTRIBUTION.txt.
+The source metadata gives a 2011 administrative vintage; boundary definitions
+may not match later changes or all uploaded state names. Map values are
+administrative aggregates, not precise crime locations.
+
+OPTIONAL GEMINI SETUP
+
+Set GEMINI_API_KEY in Streamlit Community Cloud secrets or the server
+environment. GEMINI_MODEL can optionally select a model; the default is
+gemini-2.5-flash. Local deterministic answers work without a key. The user
+must opt in before any Gemini request is sent.
+
+RUNNING LOCALLY
+
+From the repository root:
+
+  python -m venv .venv
+  .\.venv\Scripts\Activate.ps1
+  pip install -r requirements.txt
+  streamlit run streamlit_app.py
+
+The FastAPI backend is in backend/ and the React + Vite frontend is in
+frontend/. See README.md for their run instructions and supported CSV formats.
+
+TESTS
+
+Run the Streamlit tests from the repository root:
+
+  python -m unittest discover -s tests -p "test_streamlit_app.py"
+
+REMAINING OPPORTUNITIES
+
+The broader development brief also describes Isolation Forest and change-point
+anomaly methods, hierarchical clustering, richer completeness and historical
+gap analysis, saving scenarios across a session, and more extensive automated
+reports. These are not claimed as complete in the current implementation.

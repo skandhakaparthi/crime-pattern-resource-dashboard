@@ -1,0 +1,13 @@
+India State and Union Territory Boundaries
+
+Source: geoBoundaries, gbOpen India ADM1 dataset.
+Boundary source credited by geoBoundaries: DataMeet India community.
+Source page: https://www.geoboundaries.org/
+Dataset API metadata: https://www.geoboundaries.org/api/current/gbOpen/IND/ADM1/
+License: Creative Commons Attribution 2.5 India (CC BY 2.5 IN).
+License details: https://creativecommons.org/licenses/by/2.5/in/
+
+The simplified GeoJSON geometry is included for visualization. The boundary
+dataset's published administrative vintage is 2011; it may not align with
+later administrative changes or every name in user-uploaded data. Dashboard
+crime metrics remain aggregated administrative data, not precise locations.

@@ -76,6 +76,216 @@ def _rename(df: pd.DataFrame) -> pd.DataFrame:
     return df.rename(columns=ren)
 
 
+def _valid_year(value: Any) -> bool:
+    return (
+        pd.notna(value)
+        and np.isfinite(value)
+        and float(value).is_integer()
+        and 1900 <= value <= 2100
+    )
+
+
+def inspect_crime_upload(raw: pd.DataFrame) -> pd.DataFrame:
+    """Return row-level validation issues before crime-upload cleaning."""
+    df = _rename(raw).reset_index(drop=True)
+    issues: list[dict[str, Any]] = []
+
+    def add(row: int | None, field: str, message: str, severity: str, value: Any = "") -> None:
+        issues.append(
+            {
+                "source_row": row,
+                "field": field,
+                "issue": message,
+                "severity": severity,
+                "value": "" if pd.isna(value) else str(value),
+            }
+        )
+
+    missing_columns = [column for column in ("state", "year") if column not in df]
+    if missing_columns:
+        for column in missing_columns:
+            add(None, column, f"Required column '{column}' is missing.", "Error")
+        return pd.DataFrame(issues)
+
+    df.insert(0, "source_row", np.arange(2, len(df) + 2))
+    if "population" in df.columns:
+        populations = pd.to_numeric(df["population"], errors="coerce")
+        for index, row in df.iterrows():
+            population_value = populations.iloc[index]
+            if pd.isna(population_value):
+                add(
+                    int(row["source_row"]),
+                    "population",
+                    "Embedded population is missing or not numeric.",
+                    "Error",
+                    row["population"],
+                )
+            elif not np.isfinite(population_value):
+                add(
+                    int(row["source_row"]),
+                    "population",
+                    "Embedded population must be finite.",
+                    "Error",
+                    row["population"],
+                )
+            elif population_value <= 0:
+                add(
+                    int(row["source_row"]),
+                    "population",
+                    "Embedded population must be greater than zero.",
+                    "Error",
+                    row["population"],
+                )
+
+    if "category" in df.columns and "cases" in df.columns:
+        long = df[["source_row", "state", "year", "category", "cases"]].copy()
+    else:
+        skip = {"source_row", "state", "year", "population"}
+        categories = [
+            column
+            for column in df.columns
+            if column not in skip
+            and pd.to_numeric(df[column], errors="coerce").notna().any()
+        ]
+        if not categories:
+            add(None, "category/cases", "No numeric crime category columns were found.", "Error")
+            return pd.DataFrame(issues)
+        long = df.melt(
+            id_vars=["source_row", "state", "year"],
+            value_vars=categories,
+            var_name="category",
+            value_name="cases",
+        ).reset_index(drop=True)
+    long = long.reset_index(drop=True)
+
+    raw_states = long["state"].fillna("").astype(str).str.strip()
+    clean_states = raw_states.map(clean_state)
+    years = pd.to_numeric(long["year"], errors="coerce")
+    cases = pd.to_numeric(long["cases"], errors="coerce")
+    categories = long["category"].fillna("").astype(str).str.strip()
+
+    for index, row in long.iterrows():
+        source_row = int(row["source_row"])
+        if not raw_states.iloc[index]:
+            add(source_row, "state", "State name is missing.", "Error")
+        elif clean_states.iloc[index] != raw_states.iloc[index]:
+            add(
+                source_row,
+                "state",
+                f"State name will be normalized to '{clean_states.iloc[index]}'.",
+                "Warning",
+                row["state"],
+            )
+        year_value = years.iloc[index]
+        if not _valid_year(year_value):
+            add(source_row, "year", "Year must be an integer between 1900 and 2100.", "Error", row["year"])
+        if not categories.iloc[index] or categories.iloc[index].lower() == "nan":
+            add(source_row, "category", "Crime category is missing.", "Error")
+        case_value = cases.iloc[index]
+        if pd.isna(case_value):
+            add(source_row, "cases", "Case count is missing or not numeric.", "Error", row["cases"])
+        elif not np.isfinite(case_value):
+            add(source_row, "cases", "Case count must be finite.", "Error", row["cases"])
+        elif case_value < 0:
+            add(source_row, "cases", "Case count cannot be negative.", "Error", row["cases"])
+
+    valid = pd.DataFrame(
+        {
+            "state": clean_states,
+            "year": years,
+            "category": categories.str.title(),
+            "source_row": long["source_row"],
+        }
+    )
+    valid = valid[
+        valid["state"].notna()
+        & valid["year"].map(_valid_year)
+        & cases.notna()
+        & cases.map(np.isfinite)
+        & cases.ge(0)
+        & valid["category"].ne("")
+    ]
+    duplicate_mask = valid.duplicated(["state", "year", "category"], keep=False)
+    for _, duplicate in valid[duplicate_mask].iterrows():
+        add(
+            int(duplicate["source_row"]),
+            "state/year/category",
+            "Duplicate state-year-category record; valid rows are summed during loading.",
+            "Warning",
+        )
+    return pd.DataFrame(issues, columns=["source_row", "field", "issue", "severity", "value"])
+
+
+def inspect_population_upload(raw: pd.DataFrame) -> pd.DataFrame:
+    """Return row-level validation issues before population-upload cleaning."""
+    df = _rename(raw).reset_index(drop=True)
+    issues: list[dict[str, Any]] = []
+
+    def add(row: int | None, field: str, message: str, severity: str, value: Any = "") -> None:
+        issues.append(
+            {
+                "source_row": row,
+                "field": field,
+                "issue": message,
+                "severity": severity,
+                "value": "" if pd.isna(value) else str(value),
+            }
+        )
+
+    missing_columns = [column for column in ("state", "population") if column not in df]
+    if missing_columns:
+        for column in missing_columns:
+            add(None, column, f"Required column '{column}' is missing.", "Error")
+        return pd.DataFrame(issues)
+
+    df.insert(0, "source_row", np.arange(2, len(df) + 2))
+    populations = pd.to_numeric(df["population"], errors="coerce")
+    years = (
+        pd.to_numeric(df["year"], errors="coerce")
+        if "year" in df.columns
+        else pd.Series(np.nan, index=df.index)
+    )
+    cleaned_states = df["state"].map(clean_state)
+    for index, row in df.iterrows():
+        source_row = int(row["source_row"])
+        if cleaned_states.iloc[index] is None:
+            add(source_row, "state", "State name is missing.", "Error")
+        elif str(row["state"]).strip() != cleaned_states.iloc[index]:
+            add(
+                source_row,
+                "state",
+                f"State name will be normalized to '{cleaned_states.iloc[index]}'.",
+                "Warning",
+                row["state"],
+            )
+        population_value = populations.iloc[index]
+        if pd.isna(population_value):
+            add(source_row, "population", "Population is missing or not numeric.", "Error", row["population"])
+        elif not np.isfinite(population_value):
+            add(source_row, "population", "Population must be finite.", "Error", row["population"])
+        elif population_value <= 0:
+            add(source_row, "population", "Population must be greater than zero.", "Error", row["population"])
+        if "year" in df.columns:
+            year_value = years.iloc[index]
+            if not _valid_year(year_value):
+                add(source_row, "year", "Year must be an integer between 1900 and 2100.", "Error", row["year"])
+
+    keys = pd.DataFrame({"state": cleaned_states, "source_row": df["source_row"]})
+    if "year" in df.columns and years.notna().any():
+        keys["year"] = years
+        duplicate_mask = keys.duplicated(["state", "year"], keep=False)
+    else:
+        duplicate_mask = keys.duplicated(["state"], keep=False)
+    for _, duplicate in keys[duplicate_mask].iterrows():
+        add(
+            int(duplicate["source_row"]),
+            "state/year",
+            "Duplicate population record; one row may replace another during loading.",
+            "Warning",
+        )
+    return pd.DataFrame(issues, columns=["source_row", "field", "issue", "severity", "value"])
+
+
 def parse_crime(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame | None, list[str]]:
     """Returns (crime_df[state,year,category,cases], population_df|None, notes)."""
     df = _rename(raw)
@@ -102,7 +312,14 @@ def parse_crime(raw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame | None, l
     long["cases"] = pd.to_numeric(long["cases"], errors="coerce")
     long["category"] = long["category"].astype(str).str.strip().str.replace(r"\s+", " ", regex=True).str.title()
     long = long.dropna(subset=["state", "year", "cases"])
-    long = long[(long["cases"] >= 0) & (~long["category"].isin(["", "Nan"]))]
+    long = long[
+        np.isfinite(long["year"])
+        & long["year"].between(1900, 2100)
+        & long["year"].mod(1).eq(0)
+        & np.isfinite(long["cases"])
+        & (long["cases"] >= 0)
+        & (~long["category"].isin(["", "Nan"]))
+    ]
     long["year"] = long["year"].astype(int)
     if long.empty:
         raise DataError("No valid rows after cleaning (check state/year/cases values).")
@@ -121,10 +338,16 @@ def _clean_pop(pop: pd.DataFrame) -> pd.DataFrame | None:
     if "year" in pop.columns:
         pop["year"] = pd.to_numeric(pop["year"], errors="coerce")
     pop = pop.dropna(subset=["state", "population"])
-    pop = pop[pop["population"] > 0]
+    pop = pop[np.isfinite(pop["population"]) & (pop["population"] > 0)]
     if pop.empty:
         return None
-    keys = ["state", "year"] if "year" in pop.columns and pop["year"].notna().any() else ["state"]
+    has_year = "year" in pop.columns and pop["year"].notna().any()
+    if has_year:
+        pop = pop[pop["year"].map(_valid_year)].copy()
+        pop["year"] = pop["year"].astype(int)
+    if pop.empty:
+        return None
+    keys = ["state", "year"] if has_year else ["state"]
     return pop.drop_duplicates(keys, keep="last")
 
 
@@ -148,9 +371,19 @@ class Dataset:
         label: str = "",
         synthetic: bool = False,
         notes: Sequence[str] | None = None,
+        quality_report: pd.DataFrame | None = None,
+        source_rows: int | None = None,
+        provenance: dict[str, Any] | None = None,
     ) -> None:
         self.crime, self.label, self.synthetic = crime, label, synthetic
         self.notes = list(notes or [])
+        self.quality_report = (
+            quality_report.copy()
+            if quality_report is not None
+            else pd.DataFrame(columns=["source_file", "source_row", "field", "issue", "severity", "value"])
+        )
+        self.source_rows = source_rows if source_rows is not None else len(crime)
+        self.provenance = dict(provenance or {})
         self.years = sorted(int(y) for y in crime["year"].unique())
         self.states = sorted(crime["state"].unique())
         self.categories = sorted(crime["category"].unique())
@@ -182,8 +415,15 @@ class Dataset:
         g["rate"] = safe_rate(g["cases"], g["population"])
         return g
 
-    def meta(self) -> dict[str, str | bool | int | list[str]]:
-        return {"label": self.label, "synthetic": self.synthetic, "has_population": self.has_population,"notes": self.notes, "rows": int(len(self.crime))}
+    def meta(self) -> dict[str, Any]:
+        return {
+            "label": self.label,
+            "synthetic": self.synthetic,
+            "has_population": self.has_population,
+            "notes": self.notes,
+            "rows": int(len(self.crime)),
+            "provenance": self.provenance,
+        }
 
 
 def load_default() -> Dataset:
