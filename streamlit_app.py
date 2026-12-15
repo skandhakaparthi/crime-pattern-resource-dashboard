@@ -190,7 +190,7 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
         st.subheader("Crime trend")
         series = filtered if not state else filtered[filtered["state"] == state]
         trend = series.groupby("year", as_index=False)["cases"].sum().set_index("year")
-        st.line_chart(trend, y="cases", y_label="Registered cases")
+        st.line_chart(trend.reset_index(), x="year", y="cases", y_label="Registered cases")
     with right:
         st.subheader(f"Category distribution · {year}")
         crime_year = dataset.crime[dataset.crime["year"] == year]
@@ -229,7 +229,8 @@ def render_trends(dataset: dp.Dataset, category: str | None) -> None:
             cases = with_population.groupby("year")["cases"].sum()
             population = with_population.groupby("year")["population"].sum()
             chart = (cases / population * dp.LAKH).to_frame("India (pooled rate)")
-    st.line_chart(chart, y_label=metric)
+    chart = chart.reset_index()
+    st.line_chart(chart, x="year", y=chart.columns[chart.columns != "year"].tolist(), y_label=metric)
     if selected_states:
         for state_name in selected_states:
             section = sy[sy["state"] == state_name].set_index("year")[column]
@@ -260,7 +261,8 @@ def render_categories(dataset: dp.Dataset, year: int, state: str | None) -> None
         if state:
             history = history[history["state"] == state]
         chart = history.pivot_table(index="year", columns="category", values="cases", aggfunc="sum").fillna(0)
-        st.line_chart(chart)
+        chart = chart.reset_index()
+        st.line_chart(chart, x="year", y=chart.columns[chart.columns != "year"].tolist())
     st.dataframe(totals, hide_index=True, width="stretch")
 
 
@@ -289,7 +291,7 @@ def render_state(dataset: dp.Dataset, year: int, state: str | None) -> None:
     with left:
         st.subheader("Registered crime over time")
         history = sy[sy["state"] == selected].set_index("year")
-        st.line_chart(history, y="cases")
+        st.line_chart(history.reset_index(), x="year", y="cases", y_label="Registered cases")
     with right:
         st.subheader(f"Category distribution · {year}")
         categories = dataset.crime[
