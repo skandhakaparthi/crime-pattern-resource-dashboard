@@ -257,6 +257,25 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
         f"Score {number(top_priority.iloc[0]['priority_score'], 1)}" if not top_priority.empty else None,
     )
 
+    left, right = st.columns([1.5, 1])
+    with left:
+        st.subheader("Crime trend")
+        series = filtered if not state else filtered[filtered["state"] == state]
+        trend = series.groupby("year", as_index=False)["cases"].sum().set_index("year")
+        st.line_chart(trend.reset_index(), x="year", y="cases", y_label="Registered cases")
+    with right:
+        st.subheader(f"Category distribution · {year}")
+        crime_year = dataset.crime[dataset.crime["year"] == year]
+        if state:
+            crime_year = crime_year[crime_year["state"] == state]
+        if category:
+            crime_year = crime_year[crime_year["category"] == category]
+        categories = crime_year.groupby("category")["cases"].sum().sort_values(ascending=False)
+        if categories.empty:
+            st.info("No category data for this selection.")
+        else:
+            st.bar_chart(categories, horizontal=True)
+
     st.subheader("Compare two states")
     if len(dataset.states) < 2:
         st.info("Upload a dataset containing at least two states to compare them.")
@@ -307,25 +326,6 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
                 y=[first_state, second_state],
                 y_label="Registered cases",
             )
-
-    left, right = st.columns([1.5, 1])
-    with left:
-        st.subheader("Crime trend")
-        series = filtered if not state else filtered[filtered["state"] == state]
-        trend = series.groupby("year", as_index=False)["cases"].sum().set_index("year")
-        st.line_chart(trend.reset_index(), x="year", y="cases", y_label="Registered cases")
-    with right:
-        st.subheader(f"Category distribution · {year}")
-        crime_year = dataset.crime[dataset.crime["year"] == year]
-        if state:
-            crime_year = crime_year[crime_year["state"] == state]
-        if category:
-            crime_year = crime_year[crime_year["category"] == category]
-        categories = crime_year.groupby("category")["cases"].sum().sort_values(ascending=False)
-        if categories.empty:
-            st.info("No category data for this selection.")
-        else:
-            st.bar_chart(categories, horizontal=True)
 
     st.subheader("Priority ranking")
     show_priority_disclaimer()
