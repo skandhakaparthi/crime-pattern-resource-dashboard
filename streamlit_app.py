@@ -359,7 +359,7 @@ def render_sidebar(dataset: dp.Dataset) -> tuple[str, int, str | None, str | Non
         ["Overview", "Crime Trends", "Crime Categories", "State Analysis", "State Map", "Resource Priority", "About"],
     )
     st.sidebar.divider()
-    st.sidebar.subheader("Filters")
+    st.sidebar.header("Filters")
     year = st.sidebar.selectbox("Year", dataset.years, index=len(dataset.years) - 1)
     state = st.sidebar.selectbox("State / UT", ["All states", *dataset.states])
     category = st.sidebar.selectbox("Crime category", ["All categories", *dataset.categories])
@@ -420,7 +420,7 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
 
     left, right = st.columns([1.5, 1])
     with left:
-        st.subheader("Crime trend")
+        st.header("Crime trend")
         series = filtered if not state else filtered[filtered["state"] == state]
         trend = series.groupby("year", as_index=False)["cases"].sum().set_index("year")
         st.line_chart(
@@ -429,9 +429,10 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
             y="cases",
             y_label="Registered cases",
             color=CHART_COLORS[0],
+            alt=f"Registered case trend from {dataset.years[0]} to {dataset.years[-1]}.",
         )
     with right:
-        st.subheader(f"Category totals · {year}")
+        st.header(f"Category totals · {year}")
         crime_year = dataset.crime[dataset.crime["year"] == year]
         if state:
             crime_year = crime_year[crime_year["state"] == state]
@@ -441,9 +442,14 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
         if categories.empty:
             st.info("No category data for this selection.")
         else:
-            st.bar_chart(categories, horizontal=True, color=CHART_COLORS[0])
+            st.bar_chart(
+                categories,
+                horizontal=True,
+                color=CHART_COLORS[0],
+                alt=f"Registered crime totals by category for {year}.",
+            )
 
-    st.subheader("Compare two states")
+    st.header("Compare two states")
     if len(dataset.states) < 2:
         st.info("Upload a dataset containing at least two states to compare them.")
     else:
@@ -474,7 +480,7 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
             for column, state_name in zip(state_columns, [first_state, second_state]):
                 row = comparison.loc[state_name]
                 with column:
-                    st.markdown(f"#### {state_name}")
+                    st.subheader(state_name)
                     metrics = st.columns(3)
                     metrics[0].metric("Registered cases", number(row["cases"]))
                     metrics[1].metric("Population", number(row["population"]))
@@ -493,9 +499,13 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
                 y=[first_state, second_state],
                 y_label="Registered cases",
                 color=CHART_COLORS[:2],
+                alt=(
+                    f"Registered case trends for {first_state} and {second_state} "
+                    f"from {dataset.years[0]} to {dataset.years[-1]}."
+                ),
             )
 
-    st.subheader("Priority ranking")
+    st.header("Priority ranking")
     show_priority_disclaimer()
     ranking_view = ranking[["rank", "state", "priority_score", "priority_level"]].copy()
     st.dataframe(ranking_view, hide_index=True, width="stretch")
@@ -534,8 +544,12 @@ def render_trends(dataset: dp.Dataset, category: str | None) -> None:
         y=chart_columns,
         y_label=metric,
         color=colors[0] if len(colors) == 1 else colors,
+        alt=(
+            f"{metric} trend for {', '.join(selected_states) if selected_states else 'India'} "
+            f"from {start_year} to {end_year}."
+        ),
     )
-    st.subheader("Period comparison")
+    st.header("Period comparison")
     st.caption(
         f"{metric} · {start_year} to {end_year}. National rates use pooled cases "
         "and population for states with population data."
@@ -568,17 +582,18 @@ def render_categories(dataset: dp.Dataset, year: int, state: str | None) -> None
     totals = crime.groupby("category", as_index=False)["cases"].sum().sort_values("cases", ascending=False)
     left, right = st.columns(2)
     with left:
-        st.subheader(f"Category totals · {year}")
+        st.header(f"Category totals · {year}")
         if not totals.empty:
             st.bar_chart(
                 totals.set_index("category")["cases"],
                 horizontal=True,
                 color=CHART_COLORS[0],
+                alt=f"Registered crime totals by category for {year}.",
             )
         else:
             st.info("No category data for this selection.")
     with right:
-        st.subheader("Category trend")
+        st.header("Category trend")
         history = dataset.crime
         if state:
             history = history[history["state"] == state]
@@ -591,6 +606,7 @@ def render_categories(dataset: dp.Dataset, year: int, state: str | None) -> None
             x="year",
             y=trend_columns,
             color=colors[0] if len(colors) == 1 else colors,
+            alt=f"Crime category trends from {dataset.years[0]} to {dataset.years[-1]}.",
         )
     st.dataframe(totals, hide_index=True, width="stretch")
 
@@ -618,7 +634,7 @@ def render_state(dataset: dp.Dataset, year: int, state: str | None) -> None:
     )
     left, right = st.columns(2)
     with left:
-        st.subheader("Registered crime over time")
+        st.header("Registered crime over time")
         history = sy[sy["state"] == selected].set_index("year")
         st.line_chart(
             history.reset_index(),
@@ -626,16 +642,25 @@ def render_state(dataset: dp.Dataset, year: int, state: str | None) -> None:
             y="cases",
             y_label="Registered cases",
             color=CHART_COLORS[0],
+            alt=(
+                f"Registered crime trend for {selected} "
+                f"from {dataset.years[0]} to {dataset.years[-1]}."
+            ),
         )
     with right:
-        st.subheader(f"Category distribution · {year}")
+        st.header(f"Category distribution · {year}")
         categories = dataset.crime[
             (dataset.crime["state"] == selected) & (dataset.crime["year"] == year)
         ].groupby("category")["cases"].sum().sort_values(ascending=False)
-        st.bar_chart(categories, horizontal=True, color=CHART_COLORS[0])
+        st.bar_chart(
+            categories,
+            horizontal=True,
+            color=CHART_COLORS[0],
+            alt=f"Registered crime totals by category in {selected} for {year}.",
+        )
     if not state_priority.empty:
         r = state_priority.iloc[0]
-        st.subheader("Priority score breakdown")
+        st.header("Priority score breakdown")
         show_priority_disclaimer()
         details = pd.DataFrame(
             [
@@ -734,6 +759,7 @@ def render_priority(dataset: dp.Dataset, year: int) -> None:
         ranking.set_index("state")["priority_score"].dropna().head(15),
         horizontal=True,
         color=CHART_COLORS[1],
+        alt=f"Top 15 states by exploratory resource-priority score for {year}.",
     )
     st.dataframe(ranking, hide_index=True, width="stretch")
 
@@ -754,15 +780,15 @@ def render_about(dataset: dp.Dataset) -> None:
         with `year`. Invalid rows are removed during cleaning.
         """
     )
-    st.subheader("Dataset information")
+    st.header("Dataset information")
     st.json(dataset.meta())
-    st.subheader("Priority score")
+    st.header("Priority score")
     st.latex(r"\mathrm{Score}=w_t\cdot\mathrm{Trend}+w_s\cdot\mathrm{Severity}+w_r\cdot\mathrm{Rate}")
     st.write(
         "Each component is min-max scaled across states. Missing components are omitted "
         "and the remaining weights are renormalized. Severity weights are provisional."
     )
-    st.subheader("Data quality notes")
+    st.header("Data quality notes")
     if dataset.notes:
         for note in dataset.notes:
             st.write(f"- {note}")

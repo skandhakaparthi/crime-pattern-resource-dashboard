@@ -35,6 +35,16 @@ class StreamlitAppTests(unittest.TestCase):
                 f"{page} raised: {[error.message for error in app.exception]}",
             )
 
+    def test_overview_uses_hierarchical_section_headings(self):
+        app_path = Path(__file__).resolve().parents[1] / "streamlit_app.py"
+        app = AppTest.from_file(str(app_path)).run(timeout=90)
+        section_headings = [heading.value for heading in app.header]
+        state_headings = [heading.value for heading in app.subheader]
+
+        self.assertIn("Crime trend", section_headings)
+        self.assertIn("Compare two states", section_headings)
+        self.assertIn("Andhra Pradesh", state_headings)
+
     def test_csv_upload_loads_crime_and_population_data(self):
         crime = SimpleNamespace(
             name="crime.csv",
