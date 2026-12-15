@@ -6,10 +6,12 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from streamlit_app import (
+    build_overview_export,
     build_map_data,
     build_state_comparison,
     build_trend_comparison,
     load_default_dataset,
+    metric_delta,
     upload_datasets,
 )
 
@@ -135,6 +137,25 @@ class StreamlitAppTests(unittest.TestCase):
         missing_year = dataset.years[-1] + 1
         missing = build_state_comparison(dataset, state_a, state_b, missing_year, None)
         self.assertTrue(pd.isna(missing.iloc[0]["cases"]))
+
+    def test_overview_kpi_delta_compares_with_previous_available_year(self):
+        self.assertEqual(metric_delta(110, 100, 2021), "+10.0% vs 2021")
+        self.assertEqual(metric_delta(80, 100, 2021), "-20.0% vs 2021")
+        self.assertIsNone(metric_delta(10, 0, 2021))
+        self.assertIsNone(metric_delta(10, 5, None))
+
+    def test_overview_export_contains_active_filters_and_provenance(self):
+        dataset = load_default_dataset()
+        year = dataset.years[-1]
+        current = dataset.state_year("Murder")
+        current = current[(current["state"] == "Kerala") & (current["year"] == year)]
+        report = build_overview_export(current, dataset, "Murder")
+
+        self.assertEqual(report.iloc[0]["crime_category"], "Murder")
+        self.assertEqual(report.iloc[0]["registered_cases"], current.iloc[0]["cases"])
+        self.assertEqual(report.iloc[0]["rate_per_lakh"], current.iloc[0]["rate"])
+        self.assertEqual(report.iloc[0]["data_source"], dataset.label)
+        self.assertTrue(report.iloc[0]["synthetic_demo_data"])
 
 
 if __name__ == "__main__":

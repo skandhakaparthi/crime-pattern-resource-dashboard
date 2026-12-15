@@ -81,6 +81,34 @@ def number(value: object, decimals: int = 0) -> str:
     return f"{float(value):,.{decimals}f}"
 
 
+def metric_delta(current: object, previous: object, previous_year: int | None) -> str | None:
+    if previous_year is None or pd.isna(current) or pd.isna(previous):
+        return None
+    previous_value = float(previous)
+    if previous_value == 0:
+        return None
+    percent = (float(current) - previous_value) / abs(previous_value) * 100
+    return f"{percent:+.1f}% vs {previous_year}"
+
+
+def build_overview_export(
+    current: pd.DataFrame,
+    dataset: dp.Dataset,
+    category: str | None,
+) -> pd.DataFrame:
+    report = current[["state", "year", "cases", "population", "rate"]].copy()
+    report = report.rename(
+        columns={
+            "cases": "registered_cases",
+            "rate": "rate_per_lakh",
+        }
+    )
+    report.insert(2, "crime_category", category or "All categories")
+    report["data_source"] = dataset.label
+    report["synthetic_demo_data"] = dataset.synthetic
+    return report
+
+
 def chart_colors(count: int) -> list[str]:
     return [CHART_COLORS[index % len(CHART_COLORS)] for index in range(count)]
 
@@ -399,14 +427,42 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
     cases_with_population = current.loc[has_population, "cases"].sum()
     avg_rate = dp.safe_rate(pd.Series([cases_with_population]), pd.Series([population_total])).iloc[0]
 
+    year_index = dataset.years.index(year)
+    previous_year = dataset.years[year_index - 1] if year_index > 0 else None
+    previous = filtered[filtered["year"] == previous_year] if previous_year is not None else filtered.iloc[0:0]
+    if state:
+        previous = previous[previous["state"] == state]
+    previous_cases = previous["cases"].sum() if not previous.empty else None
+    previous_with_population = previous[previous["population"].notna()]
+    previous_population = previous_with_population["population"].sum()
+    previous_cases_with_population = previous_with_population["cases"].sum()
+    previous_rate = (
+        dp.safe_rate(
+            pd.Series([previous_cases_with_population]),
+            pd.Series([previous_population]),
+        ).iloc[0]
+        if not previous.empty
+        else None
+    )
+
     rates = filtered[(filtered["year"] == year) & filtered["rate"].notna()]
     top_rate = rates.sort_values("rate", ascending=False).head(1)
     ranking = priority(dataset, year)
     top_priority = ranking.dropna(subset=["priority_score"]).head(1)
 
     kpis = st.columns([1.1, 0.9, 1.25, 1.1])
-    kpis[0].metric("Registered cases", number(total_cases))
-    kpis[1].metric("Pooled rate / lakh", number(avg_rate, 1))
+    kpis[0].metric(
+        "Registered cases",
+        number(total_cases),
+        metric_delta(total_cases, previous_cases, previous_year),
+        delta_color="off",
+    )
+    kpis[1].metric(
+        "Pooled rate / lakh",
+        number(avg_rate, 1),
+        metric_delta(avg_rate, previous_rate, previous_year),
+        delta_color="off",
+    )
     kpis[2].metric(
         "Highest crime rate",
         top_rate.iloc[0]["state"] if not top_rate.empty else "—",
@@ -509,6 +565,15 @@ def render_overview(dataset: dp.Dataset, year: int, state: str | None, category:
     show_priority_disclaimer()
     ranking_view = ranking[["rank", "state", "priority_score", "priority_level"]].copy()
     st.dataframe(ranking_view, hide_index=True, width="stretch")
+    report = build_overview_export(current, dataset, category)
+    st.download_button(
+        "Download current overview CSV",
+        report.to_csv(index=False).encode("utf-8"),
+        file_name=f"crime-overview-{year}.csv",
+        mime="text/csv",
+        disabled=report.empty,
+    )
+    st.caption("The export follows the selected year, state, and crime category.")
 
 
 def render_trends(dataset: dp.Dataset, category: str | None) -> None:
@@ -778,6 +843,18 @@ def render_about(dataset: dp.Dataset) -> None:
         **CSV formats:** crime data can use long columns (`state,year,category,cases`)
         or wide category columns. Population data uses `state,population`, optionally
         with `year`. Invalid rows are removed during cleaning.
+        """
+    )
+    st.header("Dashboard guide")
+    st.markdown(
+        """
+        - **Overview:** headline metrics, yearly changes, category totals, state comparison, and CSV export.
+        - **Crime Trends:** compare case counts or rates across states and years; download the comparison.
+        - **Crime Categories:** inspect category totals and how categories change over time.
+        - **State Analysis:** review one state's cases, rate, trend, and priority-score components.
+        - **State Map:** hover over approximate state-center markers for cases, population, and rate.
+        - **Resource Priority:** adjust provisional weights and compare the resulting planning scores.
+        - **CSV upload:** replace the demo dataset with crime data, population data, or both for this session.
         """
     )
     st.header("Dataset information")
